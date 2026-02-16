@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rapport Radar - Interactive Assessment</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Prompt', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+            background-color: #0f172a;
+        }
+
+        /* Animated Gradient Background */
+        .animated-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(45deg, #0f172a, #1e1b4b, #312e81, #1e3a8a);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            z-index: -1;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* Glassmorphism Panel */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Animations */
+        .fade-in-up {
+            animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .pulse-slow {
+            animation: pulse 3s infinite;
+        }
+
+        /* Custom Radio/Button styling */
+        .choice-btn {
+            transition: all 0.2s ease;
+        }
+        .choice-btn:hover {
+            transform: scale(1.02);
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #6366f1;
+        }
+        .choice-btn:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="text-white">
+    <div class="animated-bg"></div>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Content Agent: Questions Database ---
+        // Scoring logic: Maker = 2, Neutral = 1, Breaker = 0
+        const questions = [
+            {
+                scenario: "ลูกค้าเดินเข้ามาหาคุณแบบเงียบๆ หลบตา คล้ายมนุษย์ถ้ำเพิ่งเจอแสงตะวัน...",
+                icon: "EyeOff",
+                options: [
+                    { text: "พุ่งชาร์จพร้อมตะโกนด้วย Energy 300% 'สวัสดีครับพี่! วันนี้รับโปรโมชั่นดีๆ ไหมครับ!!'", score: 0 },
+                    { text: "ยิ้มบางๆ พยักหน้าทักทายเบาๆ ให้พื้นที่ส่วนตัวเขาหายใจก่อน", score: 2 },
+                    { text: "ยืนรอให้ลูกค้าเดินมาหาเองแบบเกร็งๆ มองตากันปริบๆ", score: 1 }
+                ]
+            },
+            {
+                scenario: "ลูกค้าบอกว่า 'แบงก์สีเขียวฝั่งตรงข้าม แจกร่มฟรีด้วยนะ น้องมีอะไรแจกพี่บ้าง?'",
+                icon: "Umbrella",
+                options: [
+                    { text: "ตอบด้วย Fact ล้วนๆ 'ร่มเราหมดครับ แต่ดอกเบี้ยเราถูกกว่า 0.25% นะครับพี่'", score: 0 },
+                    { text: "เดี๋ยวผมลองหลังไมค์ถามผู้จัดการให้นะครับว่าพอมีของชำร่วยอะไรเหลือบ้าง", score: 1 },
+                    { text: "หัวเราะเบาๆ 'ร่มผมไม่มีครับพี่ แต่มีบริการดูแลดุจญาติมิตรแถมฟรีตลอดชีพนะครับ เอาไหม?'", score: 2 }
+                ]
+            },
+            {
+                scenario: "ถามเรื่องแผนการเงิน แต่ลูกค้าดันเล่าเรื่องวีรกรรมหมาปั๊กที่บ้านปาไป 15 นาที...",
+                icon: "Dog",
+                options: [
+                    { text: "ฟังอย่างตั้งใจ จำชื่อหมาให้ได้ แล้วค่อยๆ โยงเนียนๆ 'น้องปุยฝ้ายซนขนาดนี้ พี่ต้องมีกองทุนสำรองไว้แล้วล่ะครับ'", score: 2 },
+                    { text: "นั่งฟังไปเรื่อยๆ พยักหน้าหงึกๆ จนหมดเวลาพักเที่ยงโดยไม่ได้ขายอะไรเลย", score: 1 },
+                    { text: "หาจังหวะตัดบทฉับ 'อ่า ครับพี่ เข้าเรื่องการลงทุนของเราต่อนะครับ...'", score: 0 }
+                ]
+            },
+            {
+                scenario: "รับสายปุ๊บ ลูกค้าวีนแตกเรื่องแอปล่ม 'ระบบพวกคุณทำไมมันห่วยแตกแบบนี้!!'",
+                icon: "Smartphone",
+                options: [
+                    { text: "'ขออภัยในความไม่สะดวกครับ รบกวนแจ้ง Error Code 4 หลักด้วยครับ' (โหมดหุ่นยนต์)", score: 0 },
+                    { text: "'เอ่อ... แอปน่าจะปรับปรุงระบบอยู่ครับพี่ ลองลบแอปแล้วลงใหม่ดูไหมครับ'", score: 1 },
+                    { text: "'โอ้โห เข้าใจเลยครับพี่ เป็นผมเจอตอนรีบๆ ก็หัวเสียเหมือนกัน เดี๋ยวผมรีบเช็คหลังบ้านให้ด่วนๆ เลยครับ'", score: 2 }
+                ]
+            },
+            {
+                scenario: "ลูกค้าพูดขึ้นมาว่า 'แค่มาดูเฉยๆ นะ ยังไม่ซื้อหรอก' ทั้งที่มือกำโบรชัวร์แน่นซะจนยับ",
+                icon: "BookOpen",
+                options: [
+                    { text: "'ยินดีเลยครับพี่ ดูให้สบายใจก่อนเลย ถือว่ามาอัปเดตข้อมูลกัน มีอะไรสงสัยสะกิดผมได้ตลอดนะ'", score: 2 },
+                    { text: "'ถ้าพี่สนใจตัวไหนรีบบอกนะ ตอนนี้มีโปรเหลือ 3 วันสุดท้ายแล้ว' (โยน FOMO ใส่เบาๆ)", score: 0 },
+                    { text: "'ได้ครับพี่' แล้วเดินตามประกบห่างๆ แบบเงียบๆ เหมือนเจ้ากรรมนายเวร", score: 1 }
+                ]
+            },
+            {
+                scenario: "คุณพรีเซนต์ความเจ๋งของโปรดักส์จบ ลูกค้าเงียบกริบ จ้องหน้าคุณแบบอ่านไม่ออก...",
+                icon: "VolumeX",
+                options: [
+                    { text: "ทนความเงียบไม่ได้ รีบพูดแทรก 'เอ่อ... หรือพี่อยากดูแพ็กเกจอื่นที่ถูกกว่าไหมครับ!'", score: 0 },
+                    { text: "ถามแก้เก้อ 'เอ่อ... พี่มีคำถามอะไรเพิ่มเติมไหมครับ'", score: 1 },
+                    { text: "ทิ้งจังหวะเงียบ (Golden Silence) นั่งหลังตรง ยิ้มบางๆ รอลูกค้าประมวลผลความคิด", score: 2 }
+                ]
+            },
+            {
+                scenario: "ลูกค้าเผลอนินทาคู่แข่งบริษัทคุณให้ฟัง 'เซลส์ที่แบงก์นั้นพูดจาไม่ดีเลยนะน้อง'",
+                icon: "MessageSquare",
+                options: [
+                    { text: "ผสมโรงด่ายับ 'ใช่ครับพี่ เจ้านั้นชื่อเสียงแย่มาก สู้เราไม่ได้หรอกครับ!'", score: 0 },
+                    { text: "พยักหน้ารับฟังอย่างเห็นใจ 'โห เจอแบบนี้ก็เซ็งแย่เลยครับพี่ โชคดีที่พี่มาเจอผมนะเนี่ย' (แอบเนียนขายตัวเอง)", score: 2 },
+                    { text: "ยิ้มเจื่อนๆ 'อ่า... ครับพี่' แล้วพยายามรีบเปลี่ยนเรื่องกลับมาที่สินค้า", score: 1 }
+                ]
+            },
+            {
+                scenario: "ลูกค้าทักชื่อคุณผิดอย่างมั่นใจ 'ขอบใจมากนะน้องสมชาย' (ทั้งที่คุณชื่อสมภพ ป้ายชื่อก็ห้อยอยู่)",
+                icon: "UserX",
+                options: [
+                    { text: "ยิ้มกว้าง 'ยินดีครับพี่! แต่ผมสมภพนะครับ ถ้าสมชายนั่นยามหน้าประตูครับ' (เล่นมุกแก้เขิน)", score: 2 },
+                    { text: "ปล่อยเลยตามเลย ยอมเป็นสมชายไปตลอดกาลเพื่อตัดปัญหา ไม่กล้าขัดใจ", score: 1 },
+                    { text: "หน้านิ่ง ช็อตฟีล 'ผมชื่อสมภพครับพี่ ไม่ใช่สมชาย'", score: 0 }
+                ]
+            }
+        ];
+
+        // --- Helper Components ---
+        const Icon = ({ name, size = 24, className = "" }) => {
+            const icons = {
+                EyeOff: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>,
+                Umbrella: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12a10.06 10.06 0 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/><path d="M12 2v1"/></svg>,
+                Dog: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 5.172C10 3.782 8.423 2.679 6.5 3c-2.823.47-4.113 6.006-4 7 .08.703 1.725 1.722 3.656 1 1.261-.472 1.96-1.45 2.344-2.5"/><path d="M14.267 5.172c0-1.39 1.577-2.493 3.5-2.172 2.823.47 4.113 6.006 4 7-.08.703-1.725 1.722-3.656 1-1.261-.472-1.855-1.45-2.239-2.5"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/><path d="M4.42 11.247A13.152 13.152 0 0 0 4 14.556C4 18.728 7.582 21 12 21s8-2.272 8-6.444c0-1.061-.162-2.2-.493-3.309m-9.243-6.082A8.801 8.801 0 0 1 12 5c.78 0 1.5.108 2.161.306"/></svg>,
+                Smartphone: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>,
+                BookOpen: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>,
+                VolumeX: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>,
+                MessageSquare: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+                UserX: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>,
+                Radar: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>,
+                ArrowRight: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>,
+                Target: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>,
+                Heart: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>,
+                AlertTriangle: <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            };
+            return icons[name] || null;
+        };
+
+        const App = () => {
+            const [gameState, setGameState] = useState('welcome'); // welcome, playing, loading, result
+            const [currentQ, setCurrentQ] = useState(0);
+            const [totalScore, setTotalScore] = useState(0);
+            const [key, setKey] = useState(0); // For forcing re-animation
+
+            // Randomize options on initial load
+            const [shuffledQuestions, setShuffledQuestions] = useState([]);
+
+            useEffect(() => {
+                // Shuffle options for each question so "Maker" isn't always choice A
+                const shuffled = questions.map(q => ({
+                    ...q,
+                    options: [...q.options].sort(() => Math.random() - 0.5)
+                }));
+                setShuffledQuestions(shuffled);
+            }, []);
+
+            const handleStart = () => {
+                setGameState('playing');
+                setTotalScore(0);
+                setCurrentQ(0);
+                setKey(prev => prev + 1);
+            };
+
+            const handleAnswer = (score) => {
+                setTotalScore(prev => prev + score);
+                
+                if (currentQ < shuffledQuestions.length - 1) {
+                    setKey(prev => prev + 1); // Trigger animation
+                    setCurrentQ(prev => prev + 1);
+                } else {
+                    setGameState('loading');
+                    setTimeout(() => {
+                        setGameState('result');
+                    }, 2500); // Fake analysis delay for effect
+                }
+            };
+
+            return (
+                <div className="min-h-screen flex items-center justify-center p-4">
+                    <div className="w-full max-w-xl glass-panel rounded-3xl overflow-hidden relative min-h-[600px] flex flex-col backdrop-blur-xl">
+                        
+                        {/* Header */}
+                        <div className="border-b border-white/10 p-5 flex justify-between items-center bg-black/20">
+                            <h1 className="text-xl font-bold flex items-center gap-2 text-indigo-300">
+                                <Icon name="Radar" size={24} className="animate-spin-slow" />
+                                Rapport Radar
+                            </h1>
+                            {gameState === 'playing' && (
+                                <span className="text-sm font-medium bg-indigo-500/20 text-indigo-200 px-3 py-1 rounded-full border border-indigo-500/30">
+                                    {currentQ + 1} / {shuffledQuestions.length}
+                                </span>
+                            )}
+                        </div>
+
+                        {/* Main Content Area */}
+                        <div className="flex-1 flex flex-col p-8 relative">
+                            
+                            {/* --- State 1: Welcome --- */}
+                            {gameState === 'welcome' && (
+                                <div className="fade-in-up flex flex-col items-center justify-center h-full text-center space-y-8 flex-1">
+                                    <div className="relative">
+                                        <div className="absolute inset-0 bg-indigo-500 rounded-full blur-3xl opacity-30 pulse-slow"></div>
+                                        <div className="bg-gradient-to-br from-indigo-500 to-purple-600 p-6 rounded-full relative z-10 shadow-2xl">
+                                            <Icon name="Target" size={64} className="text-white" />
+                                        </div>
+                                    </div>
+                                    
+                                    <div>
+                                        <h2 className="text-3xl font-bold text-white mb-3">
+                                            คุณคือ "ผู้สร้าง" หรือ "ผู้ทำลาย"?
+                                        </h2>
+                                        <p className="text-indigo-200/80 leading-relaxed text-lg">
+                                            ก่อนเข้าสู่ Part 2: Art of Customer Building<br/>
+                                            มาลองสแกนสัญชาตญาณความสัมพันธ์ในตัวคุณ<br/>
+                                            ผ่าน 8 สถานการณ์จริงที่ทำเอาเซลส์หลายคนเหงื่อตก!
+                                        </p>
+                                    </div>
+
+                                    <button 
+                                        onClick={handleStart}
+                                        className="w-full mt-8 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white font-bold py-4 rounded-2xl shadow-lg transition-all transform hover:-translate-y-1 flex items-center justify-center gap-2 text-lg"
+                                    >
+                                        เริ่มต้นสแกนเรดาร์ <Icon name="ArrowRight" size={24} />
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* --- State 2: Playing --- */}
+                            {gameState === 'playing' && shuffledQuestions.length > 0 && (
+                                <div key={key} className="fade-in-up flex flex-col h-full flex-1">
+                                    
+                                    {/* Progress Bar */}
+                                    <div className="w-full bg-black/30 rounded-full h-1.5 mb-8 overflow-hidden">
+                                        <div 
+                                            className="bg-gradient-to-r from-indigo-400 to-purple-400 h-1.5 rounded-full transition-all duration-500 ease-out" 
+                                            style={{ width: `${((currentQ) / shuffledQuestions.length) * 100}%` }}
+                                        ></div>
+                                    </div>
+
+                                    <div className="flex-1 flex flex-col justify-center">
+                                        <div className="mb-10 text-center">
+                                            <div className="inline-flex items-center justify-center p-4 bg-white/5 rounded-2xl mb-6 border border-white/10 shadow-inner">
+                                                <Icon name={shuffledQuestions[currentQ].icon} size={40} className="text-indigo-400" />
+                                            </div>
+                                            <h3 className="text-2xl font-semibold text-white leading-relaxed">
+                                                "{shuffledQuestions[currentQ].scenario}"
+                                            </h3>
+                                        </div>
+
+                                        <div className="space-y-4">
+                                            {shuffledQuestions[currentQ].options.map((opt, idx) => (
+                                                <button
+                                                    key={idx}
+                                                    onClick={() => handleAnswer(opt.score)}
+                                                    className="choice-btn w-full p-5 text-left bg-white/5 border border-white/10 rounded-2xl group flex items-start gap-4"
+                                                >
+                                                    <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 group-hover:bg-indigo-500 transition-colors">
+                                                        <span className="text-sm font-bold text-white/50 group-hover:text-white">
+                                                            {String.fromCharCode(65 + idx)}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-indigo-50 group-hover:text-white font-medium leading-relaxed pt-1">
+                                                        {opt.text}
+                                                    </p>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* --- State 3: Loading (Analyzing) --- */}
+                            {gameState === 'loading' && (
+                                <div className="fade-in-up flex flex-col items-center justify-center h-full flex-1 space-y-6">
+                                    <div className="relative w-24 h-24">
+                                        <div className="absolute inset-0 border-t-4 border-indigo-500 border-solid rounded-full animate-spin"></div>
+                                        <div className="absolute inset-2 border-r-4 border-purple-400 border-solid rounded-full animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }}></div>
+                                        <Icon name="Radar" size={32} className="absolute inset-0 m-auto text-indigo-300 animate-pulse" />
+                                    </div>
+                                    <h3 className="text-2xl font-bold text-white animate-pulse">กำลังประมวลผลเรดาร์...</h3>
+                                    <p className="text-indigo-200/60">วิเคราะห์แพทเทิร์นพฤติกรรมและความน่าจะเป็น...</p>
+                                </div>
+                            )}
+
+                            {/* --- State 4: Result --- */}
+                            {gameState === 'result' && (
+                                <ResultScreen score={totalScore} maxScore={shuffledQuestions.length * 2} />
+                            )}
+
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const ResultScreen = ({ score, maxScore }) => {
+            // --- Logic Agent: Final Verdict ---
+            let type = "";
+            let title = "";
+            let subtitle = "";
+            let description = "";
+            let nextStep = "";
+            let colorTheme = "";
+            let IconComponent = "Heart";
+
+            if (score >= 13) {
+                // Score 13-16: The Master
+                type = "MASTER";
+                title = "The Master of Hearts";
+                subtitle = "เทพเจ้าแห่งการผูกมิตร (Rapport Maker ตัวพ่อ/ตัวแม่)";
+                description = "สัญชาตญาณคุณเฉียบคมมาก! คุณรู้จังหวะรุก จังหวะถอย อ่านบรรยากาศเก่ง และรับมือกับความอึดอัดของลูกค้าได้อย่างเป็นธรรมชาติสุดๆ ลูกค้าคุยด้วยแล้วสบายใจเหมือนคุยกับเพื่อนสนิท";
+                nextStep = "ใน Part 2 เราจะมาดูวิธี 'เปลี่ยนความสบายใจ' ให้กลายเป็น 'ยอดขาย' แบบเนียนๆ โดยที่ลูกค้าไม่รู้สึกว่าโดนขายกันครับ!";
+                colorTheme = "from-emerald-400 to-teal-500";
+                IconComponent = "Heart";
+            } else if (score >= 7) {
+                // Score 7-12: The Friendzone
+                type = "FRIENDZONE";
+                title = "The Friendzone Seller";
+                subtitle = "คนดีที่เธอไม่ซื้อ (พยายามดี แต่ผิดจังหวะ)";
+                description = "คุณมีความตั้งใจที่ดีในการเทคแคร์ลูกค้า แต่มักจะเผลอเกรงใจเกินไป หรือบางทีก็พยายามเข้าหาผิดจังหวะจนดูเหมือนพยายามมากไปนิด ระวังจะกลายเป็นที่ปรึกษาปัญหาชีวิตที่ลูกค้าไม่ยอมซื้อของด้วยนะ!";
+                nextStep = "Part 2 สำคัญกับคุณมาก! เราจะมาปรับจังหวะ (Pacing) และเทคนิคการดึงลูกค้ากลับเข้าเรื่องธุรกิจแบบไม่ให้เสียบรรยากาศกัน";
+                colorTheme = "from-blue-400 to-indigo-500";
+                IconComponent = "UserX";
+            } else {
+                // Score 0-6: The Terminator
+                type = "TERMINATOR";
+                title = "The Sales Terminator";
+                subtitle = "หุ่นยนต์นักฆ่า (Rapport Breaker ตัวจริง!)";
+                description = "โอ้โห! คุณคือเซลส์สาย Hardcore มุ่งเป้าหมายชัดเจน ตัดความรู้สึกทิ้งไป มุ่งแต่ตัวเลขและ Fact ล้วนๆ ข้อดีคือคุณปิดการขายเร็ว(ถ้าลูกค้าซื้อ) แต่ข้อเสียคือคุณอาจเผลอสร้างกำแพงน้ำแข็งใส่ลูกค้าโดยไม่รู้ตัว!";
+                nextStep = "เตรียมตัวให้พร้อม! Part 2 จะช่วยละลายน้ำแข็งในตัวคุณ สอนวิธีทลายกำแพงลูกค้าด้วยการสร้าง Connection ที่มนุษย์เขาทำกัน";
+                colorTheme = "from-rose-500 to-orange-500";
+                IconComponent = "AlertTriangle";
+            }
+
+            const percentage = Math.round((score / maxScore) * 100);
+
+            return (
+                <div className="fade-in-up flex flex-col h-full items-center text-center flex-1">
+                    
+                    {/* Score Circle */}
+                    <div className="relative mb-6">
+                        <svg className="w-40 h-40 transform -rotate-90">
+                            <circle cx="80" cy="80" r="70" fill="transparent" stroke="rgba(255,255,255,0.1)" strokeWidth="12" />
+                            <circle 
+                                cx="80" cy="80" r="70" 
+                                fill="transparent" 
+                                stroke="currentColor" 
+                                strokeWidth="12" 
+                                strokeDasharray={440} 
+                                strokeDashoffset={440 - (440 * percentage) / 100}
+                                strokeLinecap="round"
+                                className={`text-transparent bg-clip-stroke`}
+                                style={{ stroke: 'url(#gradient)' }}
+                            />
+                            <defs>
+                                <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    {score >= 13 ? (
+                                        <><stop offset="0%" stopColor="#34d399" /><stop offset="100%" stopColor="#14b8a6" /></>
+                                    ) : score >= 7 ? (
+                                        <><stop offset="0%" stopColor="#60a5fa" /><stop offset="100%" stopColor="#6366f1" /></>
+                                    ) : (
+                                        <><stop offset="0%" stopColor="#f43f5e" /><stop offset="100%" stopColor="#f97316" /></>
+                                    )}
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                            <span className="text-4xl font-black text-white">{score}</span>
+                            <span className="text-xs text-white/50 tracking-widest uppercase mt-1">คะแนนรวม</span>
+                        </div>
+                    </div>
+
+                    {/* Badge */}
+                    <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r ${colorTheme} bg-opacity-20 backdrop-blur-md border border-white/20 mb-4 shadow-[0_0_15px_rgba(255,255,255,0.1)]`}>
+                        <Icon name={IconComponent} size={16} className="text-white" />
+                        <span className="text-sm font-bold text-white tracking-wider uppercase">{type}</span>
+                    </div>
+
+                    {/* Verdict */}
+                    <h2 className="text-3xl font-bold text-white mb-2">{title}</h2>
+                    <h3 className={`text-lg font-medium bg-clip-text text-transparent bg-gradient-to-r ${colorTheme} mb-6`}>
+                        {subtitle}
+                    </h3>
+
+                    <div className="bg-white/5 border border-white/10 rounded-2xl p-6 mb-8 text-left backdrop-blur-sm relative overflow-hidden">
+                        <div className={`absolute top-0 left-0 w-1 h-full bg-gradient-to-b ${colorTheme}`}></div>
+                        <p className="text-indigo-100/90 leading-relaxed mb-4">
+                            {description}
+                        </p>
+                        <div className="bg-black/30 p-4 rounded-xl border border-white/5">
+                            <p className="text-sm font-semibold text-white mb-1 flex items-center gap-2">
+                                <Icon name="Target" size={16} className="text-indigo-400" />
+                                เป้าหมายถัดไปของคุณ:
+                            </p>
+                            <p className="text-sm text-indigo-200/80 leading-relaxed">
+                                {nextStep}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* CTA */}
+                    <button className="w-full mt-auto bg-white text-indigo-900 hover:bg-indigo-50 font-bold py-4 rounded-2xl shadow-[0_0_30px_rgba(255,255,255,0.2)] transition-all transform hover:-translate-y-1 flex items-center justify-center gap-2 text-lg">
+                        เข้าสู่เนื้อหา Part 2 ทันที! <Icon name="ArrowRight" size={24} />
+                    </button>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
